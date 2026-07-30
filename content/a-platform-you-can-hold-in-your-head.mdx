@@ -1,0 +1,149 @@
+---
+title: "A Platform You Can Hold in Your Head"
+description: "I run a real Kubernetes platform on a single free ARM box. This is the start of a series that documents every layer of it, bottom up, with the reasoning attached."
+pillar: "architecture-platform-engineering"
+publishDate: 2026-07-30
+series: "The Whole Stack"
+seriesOrder: 0
+tags: ["platform-engineering", "kubernetes", "gitops", "oracle-cloud"]
+---
+
+My infrastructure spent two and a half hours failing to exist.
+
+That is not a figure of speech. The CI job that provisions it will retry the
+Terraform apply up to 300 times, waiting 30 seconds between attempts and
+rotating to a different availability domain on each one. It only gives up early
+if the failure is something other than `Out of host capacity` — because that
+particular error is not really a failure. It is Oracle telling me that every
+Ampere core in the region is currently spoken for by somebody else who also
+noticed that four ARM cores and 24 GB of RAM are free forever.
+
+There is nothing clever about that loop. It is a `for` loop with a `sleep` in
+it. But it is the first thing you would have to know to rebuild my platform from
+nothing, and it is exactly the kind of thing that never makes it into writing.
+The commit that introduced it says `increase retries to 300 (~3h at
+30s/attempt)`. That tells you what changed. It does not tell you that it took two
+weeks of losing that race before I landed the instance I am still running, that
+at one point I shrank the request to a single core and 6 GB just to get *any*
+machine, or that an earlier version of the job juggled two shapes — including the
+paid one — before I tore the fallback out and went back to asking for one thing.
+
+That reasoning lives in my head, and my head is a lossy medium. So I am going to
+write the whole thing down.
+
+## The system
+
+Everything I run is on one virtual machine.
+
+Not one cluster spread thin — one machine. A single Ampere A1 instance in
+Oracle's Always Free tier: 4 OCPUs, 24 GB of RAM, Ubuntu 24.04 on ARM, with a
+200 GB boot volume that consumes the entire free block-storage allotment in one
+gulp. On it: k3s with Traefik disabled, Flux reconciling the cluster from Git,
+Envoy Gateway terminating TLS on a single shared Gateway, cert-manager issuing
+the certificates, VictoriaMetrics and Grafana for observability behind Google
+OIDC, Velero snapshotting to object storage every night at 02:00 with a seven-day
+retention, and SOPS with age keeping the secrets readable to the cluster and
+nobody else.
+
+None of those layers are toys, and none of them are managed for me. There is no
+control plane I am renting, no load balancer someone else keeps alive, no
+"just click enable" for TLS. If DNS breaks at three in the morning, the person
+who broke it is me.
+
+That is the point.
+
+I have opinions about platform engineering that I could not defend if I only
+worked on systems where the interesting parts were somebody else's job. A single
+free box is a hard constraint, and hard constraints are honest: I cannot solve a
+problem by throwing a managed service or another node at it, so every decision
+has to be made on purpose, and every decision stays small enough to reverse in an
+afternoon. The whole system fits in one person's head. Most of the systems I get
+paid to work on do not, and I have come to think that is a cost we
+under-account for rather than an inevitability of scale.
+
+## Why write it down in public
+
+Most infrastructure writing is one of two things. It is vendor documentation,
+which tells you how a feature works but never which of three features you should
+actually pick. Or it is a conference talk about a system with forty engineers
+behind it, where the honest answer to "how do I do this?" is "hire thirty-nine
+more people."
+
+I want the third thing: a complete system, small enough to read end to end, with
+the reasoning still attached to it.
+
+So this series walks up the stack, one layer per post, in the order the layers
+actually depend on each other. Bottom up, because that is the order I had to
+build them in, and because every explanation of Kubernetes ingress that starts at
+ingress leaves you wondering what is holding the floor up.
+
+```mermaid
+flowchart BT
+    A["Compute — OCI, Terraform"] --> B["Runtime — k3s"]
+    B --> C["GitOps — Flux"]
+    C --> D["Ingress — one shared Envoy Gateway"]
+    D --> E["TLS — cert-manager"]
+    E --> F["Observability — VictoriaMetrics, Grafana"]
+    F --> G["Backup — Velero"]
+    G --> H["This blog"]
+```
+
+*The stack, bottom up: compute, runtime, GitOps, ingress, TLS, observability,
+backup — and this blog sitting on top of all of it.*
+
+Eight posts, then. Compute and the fight for free capacity. k3s, and what you
+give up by running a single node on purpose. Flux, and why I would rather push to
+`main` than run `kubectl apply` from my laptop. One Gateway to rule them all —
+the case for a single shared edge instead of an ingress per application.
+cert-manager, and the two lines of annotation that make TLS stop being a chore.
+Observability that costs nothing and still tells me when the disk is filling.
+Backups, and the uncomfortable question of whether I have ever restored one.
+And finally this blog, which is the newest tenant on the cluster and the one I
+will be most annoyed to break.
+
+## The rules I am holding myself to
+
+**Only decisions I actually made, on a system that is actually running.** Every
+post in this series comes out of a real commit history, including the parts that
+are embarrassing. There is no reference architecture here, no diagram of a system
+nobody has ever run.
+
+**The mistakes stay in.** I put my Terraform state on an S3-compatible backend
+whose `use_lockfile` option does not, in fact, lock anything against OCI buckets
+— an upstream bug — and spent the rest of that day discovering it and moving to
+the native OCI backend, which locks for real. My first instance destroy
+left the boot volume behind, quietly eating the free storage quota and a couple
+of euros, because `preserve_boot_volume` defaults to true. My original bootstrap
+ran over SSH from the CI runner with no timeout, so a k3s install that hung
+turned into a Terraform apply that hung for hours. Each of those is a post's
+worth of lesson, and each of them is more useful than the version of the story
+where I got it right the first time.
+
+**No "production-ready" theatre.** One node is one node. When I make a
+compromise, I will say what it costs. If you take one of my decisions and apply
+it to a system with a real availability requirement, I would like you to know
+exactly which assumption you are inheriting.
+
+**Opinions, defended.** I will tell you which choices I think are wrong,
+including several of my own from six months ago. That is more useful to you than
+neutrality, and neutrality about infrastructure is mostly a way of avoiding
+having thought about it.
+
+## Who this is for
+
+Engineers who are comfortable with the shape of this stuff — you know what a
+container is, you have used Kubernetes or been near it, you can read a Terraform
+file — but who have never had to assemble the whole chain themselves, or who are
+about to and would like to see someone else's homework first.
+
+You do not need to care about Oracle Cloud. Almost none of what follows is really
+about Oracle Cloud. It is about what happens when you have to justify every layer
+of a system to yourself, out loud, in public, with the commit history sitting
+right there to contradict you.
+
+The last post in the series is about this blog: an Astro app on the same cluster,
+behind the same Gateway, deployed by the same Flux reconciliation loop as
+everything else. Which means that if you are reading this, that chapter already
+shipped.
+
+Let's start at the bottom.
