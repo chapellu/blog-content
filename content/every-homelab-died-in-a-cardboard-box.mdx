@@ -1,17 +1,17 @@
 ---
-title: "Production in Miniature"
-description: "Every homelab I built died in a cardboard box. This one lives in the cloud, costs nothing, and is built the way I build things at work — IaC, GitOps, and a platform that carries the boring concerns so the apps don't have to."
+title: "Every Homelab I Built Died in a Cardboard Box"
+description: "So I moved mine to a free cloud instance and built it the way I build things at work — IaC, GitOps, and a platform that carries the boring concerns so the applications don't have to. The start of a series on running a production environment in miniature."
 pillar: "architecture-platform-engineering"
 publishDate: 2026-07-30
-series: "The Whole Stack"
+series: "Production in Miniature"
 seriesOrder: 0
 tags: ["platform-engineering", "homelab", "kubernetes", "gitops"]
 ---
 
-Every homelab I have ever run died in a cardboard box.
+Not metaphorically.
 
-Not metaphorically. There were several of them over the years, all built on
-Raspberry Pis, each one a little better than the last. None of them was ever
+There were several of them over the years, all built on Raspberry Pis, each one
+a little better than the last. None of them was ever
 killed by a technical problem. They were killed by moving house. The rack — and
 I am being generous with the word "rack" — gets unplugged on a Saturday, goes
 into a box, and comes out three weeks later on a different shelf with a
@@ -101,11 +101,21 @@ That separation is the thing I actually wanted to build. Not "Kubernetes at
 home" — I have done Kubernetes at home, and what I had was a cluster with
 applications on it. This time each concern is a layer, deliberately chosen,
 deliberately isolated, and the applications on top of it are almost boring to
-deploy. That is the whole ambition: **a production environment in miniature.**
+deploy. That is the whole ambition, and the name of this series: **a production
+environment in miniature.**
 
 One node, no high availability, and I will say so every time it matters. But
 every concern a real production has is present and wired up, and none of them
 depend on me remembering to do something.
+
+Which points at a claim I intend to make properly in its own post: the size of
+the cluster is not where most of the value of this stack comes from. Declarative
+infrastructure, reconciliation from Git, an edge that terminates TLS for
+everyone, backups that run whether or not anyone is watching — those pay off at
+one node exactly as they pay off at fifty. What you lose by going small is
+capacity and redundancy, which is real but is *one* line item. Plenty of teams
+run a cluster ten times this size and have none of the rest. Small is not the
+compromised version of this; it is most of it.
 
 ## The other reason this exists now
 

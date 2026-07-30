@@ -18,11 +18,11 @@ directory structure — so there is nothing to keep in sync.
 
 ```yaml
 ---
-title: "A Platform You Can Hold in Your Head"
+title: "Every Homelab I Built Died in a Cardboard Box"
 description: "One sentence that has to work as a social card."
 pillar: "architecture-platform-engineering"   # or cloud-iac | applied-ai | career
 publishDate: 2026-07-30
-series: "The Whole Stack"                     # optional
+series: "Production in Miniature"             # optional
 seriesOrder: 0                                # optional
 tags: ["platform-engineering", "kubernetes"]
 ---
