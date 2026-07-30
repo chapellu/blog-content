@@ -44,7 +44,11 @@ MDX, so articles can embed Mermaid diagrams and interactive components.
 
 Four pillars: **Architecture & Platform Engineering** (the flagship), **Cloud &
 Infrastructure-as-Code**, **Applied AI in engineering**, and **Career & ways of
-working**. Technical and career topics only.
+working**. Subjects stay technical or career — there is no article *about* my
+personal life. But this is a personal blog serving a personal brand, so my own
+life is allowed to open or frame a technical piece when it explains a real
+constraint (the unpredictable hour that pushed the homelab out of the flat, say).
+A short touch. It motivates the article; it is never the subject.
 
 Voice: first person, always — never "we" or "our". Lived experience as the
 teaching device rather than abstract theory. Opinions are sharp but anchored in a
